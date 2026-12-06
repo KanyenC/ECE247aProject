@@ -1,0 +1,23 @@
+# @package _global_
+module:
+  _target_: emg2qwerty.channel_ablation.ChannelAblationCNNGRU
+  in_features: 528  #freq * channels = (n_fft // 2 + 1) * 16
+  mlp_features: [384]
+  #four blocks each w 24 channels 
+  block_channels: [24, 24, 24, 24]
+  #total temporal receptive field of 125 samples given 4 layers
+  kernel_width: 32 
+  #rnn additions
+  gru_hidden: 256
+  gru_layers: 1
+  bidirectional: true
+  dropout: 0.0
+  #new line for which electrodes to keep default is all 16
+  keep_channels: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] 
+
+datamodule:
+  _target_: emg2qwerty.lightning.WindowedEMGDataModule
+  #4 sec windows for 2kHz EMG
+  window_length: 8000  
+  #900ms past context, 100ms future context so edges of window aren't cut off
+  padding: [1800, 200] 
