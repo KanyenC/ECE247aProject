@@ -14,6 +14,7 @@ This script computes exactly the same thing with far less memory:
 
 Usage:
   python scripts/eval_test_lowmem.py <checkpoint.ckpt> [--config-dir <run>/hydra_configs]
+      [--chunk-sec S --context-sec C]   # Transformer only: test chunks set in seconds
 """
 
 from __future__ import annotations
@@ -84,6 +85,10 @@ def main() -> None:
     p.add_argument("checkpoint")
     p.add_argument("--config-dir", default=None,
                    help="hydra_configs dir of the run (default: next to ckpt)")
+    p.add_argument("--chunk-sec", type=float, default=None,
+                   help="Transformer only: test chunk length in seconds, excluding context")
+    p.add_argument("--context-sec", type=float, default=0.8,
+                   help="Transformer only: context dropped on each side of a chunk, in seconds")
     args = p.parse_args()
 
     ckpt = Path(args.checkpoint).resolve()
@@ -98,6 +103,18 @@ def main() -> None:
     wrap_frontend(module)
 
     logspec_cfg = config.logspec
+    if args.chunk_sec is not None:
+        # The Transformer encodes long test inputs in chunks whose size is set in
+        # (subsampled) frames, so at coarser hops a chunk spans more seconds than a
+        # training window. Re-set it in seconds instead. 3.376 s + 2 x 0.8 s gives
+        # 311 frames with 50 context frames: exactly the default at hop 16.
+        if not hasattr(getattr(module, "encoder", None), "chunk_frames"):
+            raise SystemExit("--chunk-sec only applies to the Transformer")
+        fps = 2000 / logspec_cfg.hop_length / module.hparams.subsample
+        module.encoder.chunk_frames = round((args.chunk_sec + 2 * args.context_sec) * fps)
+        module.encoder.chunk_context = round(args.context_sec * fps)
+        print(f"transformer test chunks: {module.encoder.chunk_frames} frames, "
+              f"{module.encoder.chunk_context} context frames each side")
     logspec = LogSpectrogram(n_fft=logspec_cfg.n_fft, hop_length=logspec_cfg.hop_length)
     decoder = instantiate(config.decoder)
     metrics = MetricCollection([CharacterErrorRates()]).clone(prefix="test/")
