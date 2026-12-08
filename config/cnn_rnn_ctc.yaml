@@ -1,0 +1,19 @@
+# @package _global_
+# CNN + bidirectional plain RNN. Same spectrogram frontend and windowing as
+# config/model/tds_conv_ctc.yaml; the TDS encoder is replaced by temporal
+# convolutions followed by nn.RNN.
+module:
+  _target_: emg2qwerty.cnn_rnn.CNNRNNCTCModule
+  in_features: 528  # freq * channels = (n_fft // 2 + 1) * 16
+  mlp_features: [384]
+  conv_layers: 2
+  conv_kernel: 5  # Odd so same-padding keeps the time length unchanged
+  conv_dropout: 0.1
+  rnn_hidden: 256
+  rnn_layers: 2
+  rnn_dropout: 0.2
+
+datamodule:
+  _target_: emg2qwerty.lightning.WindowedEMGDataModule
+  window_length: 8000  # 4 sec windows for 2kHz EMG
+  padding: [1800, 200]  # 900ms past context, 100ms future context
