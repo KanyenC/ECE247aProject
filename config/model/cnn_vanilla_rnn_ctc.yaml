@@ -3,7 +3,7 @@
 # config/model/tds_conv_ctc.yaml; the TDS encoder is replaced by temporal
 # convolutions followed by nn.RNN.
 module:
-  _target_: emg2qwerty.cnn_rnn.CNNRNNCTCModule
+  _target_: emg2qwerty.cnn_vanilla_rnn.CNNRNNCTCModule
   in_features: 528  # freq * channels = (n_fft // 2 + 1) * 16
   mlp_features: [384]
   conv_layers: 2
